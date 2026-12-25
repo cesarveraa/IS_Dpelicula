@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+// Se define al compilar: flutter run --dart-define=CLAVE_INICIAL=...
+const _claveInicial = String.fromEnvironment('CLAVE_INICIAL');
+
 class ControlClient extends StatefulWidget {
   const ControlClient({super.key});
 
@@ -389,7 +392,7 @@ class _ControlClientState extends State<ControlClient> {
         if (signInMethod == 'password') {
           var result = await FirebaseAuth.instance.signInWithEmailAndPassword(
             email: email,
-            password: 'defaultPassword',
+            password: _claveInicial,
           );
           return result.user;
         }
