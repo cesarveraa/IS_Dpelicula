@@ -114,7 +114,7 @@ En GitHub se corren además una prueba en Chrome y la app contra el servidor enc
 
 ## Equipo
 
-La primera versión la hicimos entre abril y junio de 2024, para la universidad: Cesar Vera, Christian Mendoza, Ignacio Garcia, Jared Pimentel y Fernanda Mattos.
+La primera versión la hicimos entre abril y junio de 2024, para la universidad: Cesar Vera, Christian Mendoza, Ignacio Garcia, Jared Pimentel y Fernanda Mattos. Obtuvo el segundo lugar en su categoría en el Workshop 1-2024 de Ingeniería de Sistemas de la Universidad Católica Boliviana.
 
 La versión de 2026 es de Cesar Vera: conserva el diseño y agrega el servidor propio, la demo sin servidor, el reparto que mejora la cartelera y las pruebas.
 
