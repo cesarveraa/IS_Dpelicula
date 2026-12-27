@@ -1,254 +1,152 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:is_dpelicula/controllers/function_controller.dart';
-import 'package:is_dpelicula/controllers/movie_controllers.dart';
-import 'package:is_dpelicula/pages/auth/forgot_pw_page.dart';
-import 'package:is_dpelicula/pages/auth/login_page.dart';
-import 'package:is_dpelicula/pages/auth/register_employee.dart';
-import 'package:is_dpelicula/pages/auth/register_page.dart';
-import 'package:is_dpelicula/pages/auth/verify_email.dart';
-import 'package:is_dpelicula/pages/movies/movie_detail_page.dart';
-import 'package:is_dpelicula/pages/movies/register_movie_page.dart';
-import 'package:is_dpelicula/pages/options_page.dart';
-import 'package:is_dpelicula/pages/tickets/FunctionDatailsPage.dart';
-import 'package:is_dpelicula/pages/tickets/TicketPurchasePage.dart';
-
 import 'package:go_router/go_router.dart';
-import 'package:is_dpelicula/cubit/money_cubit.dart';
-import 'package:is_dpelicula/cubit/movies_cubit.dart';
-import 'package:is_dpelicula/firebase_options.dart';
-import 'package:is_dpelicula/models/utils.dart';
-import 'package:is_dpelicula/pages/contact_page.dart';
-import 'package:is_dpelicula/pages/home_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:is_dpelicula/pages/about_us.dart';
-import 'package:is_dpelicula/pages/room/RegisteredRoomsPage.dart';
-import 'package:is_dpelicula/pages/room/roomCreationPage.dart';
-import 'package:is_dpelicula/pages/users/control_client.dart';
-import 'package:is_dpelicula/pages/users/control_employee.dart';
-import 'package:is_dpelicula/pages/users/profile_edit_page.dart';
-import 'package:is_dpelicula/pages/users/profile_page.dart';
-import 'package:is_dpelicula/widgets/loading_spinner.dart';
+import 'cine.dart';
+import 'estado.dart';
+import 'estilo.dart';
+import 'local.dart';
+import 'marco.dart';
+import 'modelos.dart';
+import 'pantallas/cartelera.dart';
+import 'pantallas/entrar.dart';
+import 'pantallas/funcion.dart';
+import 'pantallas/inicio.dart';
+import 'pantallas/nosotros.dart';
+import 'pantallas/panel.dart';
+import 'pantallas/pelicula.dart';
+import 'pantallas/peliculas.dart';
+import 'pantallas/perfil.dart';
+import 'pantallas/personas.dart';
+import 'pantallas/salas.dart';
+import 'pantallas/tickets.dart';
+import 'piezas.dart';
+import 'servidor.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
-  runApp(ProviderScope(
-          child: MyApp()) // Asegúrate de envolver MyApp con ProviderScope
-      );
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(['Schibsted Grotesk'], await rootBundle.loadString('fuentes/OFL.txt'));
+  });
+  final guardado = await SharedPreferences.getInstance();
+  final conexion = Servidor.deCompilacion.isEmpty ? Local(guardado, await rootBundle.loadString('datos/ejemplos.json'), DateTime.now) : Servidor(guardado, Servidor.deCompilacion);
+  runApp(ProviderScope(overrides: [cineProvider.overrideWithValue(Cine(conexion))], child: const App()));
 }
 
-class MyApp extends StatelessWidget {
-  MyApp({Key? key}) : super(key: key);
+Widget _opcion(Opcion o) => switch (o) {
+  Opcion.perfil => const Perfil(),
+  Opcion.editar => const EditarPerfil(),
+  Opcion.historial => const Historial(),
+  Opcion.panel => const PanelDeControl(),
+  Opcion.empleado => const RegistrarEmpleado(),
+  Opcion.pelicula => const FormularioPelicula(),
+  Opcion.empleados => const Personas(key: ValueKey(true), personal: true),
+  Opcion.satisfaccion => const Satisfaccion(),
+  Opcion.clientes => const Personas(key: ValueKey(false), personal: false),
+  Opcion.peliculas => const ListaPeliculas(),
+  Opcion.sala => const FormularioSala(),
+  Opcion.salas => const ListaSalas(),
+  Opcion.cartelera => const CrearCartelera(),
+  Opcion.horario => const Horario(),
+  Opcion.tickets => const Tickets(),
+};
 
-  final GoRouter router = GoRouter(routes: [
-    GoRoute(
-      path: '/home',
-      name: 'home',
-      pageBuilder: (context, state) {
-        return CustomTransitionPage(
-          key: state.pageKey,
-          child: const HomePage(),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(
-              opacity:
-                  CurveTween(curve: Curves.easeInOutCirc).animate(animation),
-              child: child,
-            );
-          },
-        );
-      },
-    ),
-    GoRoute(
-      path: '/login',
-      name: 'login',
-      builder: (context, state) {
-        return const LoginPage();
-      },
-    ),
-    GoRoute(
-      path: '/register',
-      name: 'register',
-      builder: (context, state) {
-        return const RegisterPage();
-      },
-    ),
-    GoRoute(
-      path: '/aboutUs',
-      name: 'aboutUs',
-      builder: (context, state) {
-        return AboutUsPage();
-      },
-    ),
-    GoRoute(
-      path: '/contact',
-      name: 'contact',
-      builder: (context, state) {
-        return const ContactPage();
-      },
-    ),
-    GoRoute(
-      path: '/options',
-      name: 'optionsPage',
-      builder: (context, state) {
-        return OptionsPage();
-      },
-    ),
-    GoRoute(
-      path: '/register_employee',
-      name: 'registerEmployee',
-      builder: (context, state) {
-        return const RegisterEmployee();
-      },
-    ),
-    GoRoute(
-      path: '/register_movie',
-      name: 'registerMovie',
-      builder: (context, state) {
-        return RegisterMovie();
-      },
-    ),
-    GoRoute(
-      path: '/movie/:id',
-      builder: (BuildContext context, GoRouterState state) {
-        final String id = state.pathParameters['id']!;
-        return MovieDetailPage(movieId: id);
-      },
-    ),
-    GoRoute(
-      path: '/verify_email',
-      name: 'verifyEmail',
-      builder: (context, state) {
-        final email = state.extra as String?;
-        if (email == null) {
-          return const LoadingSpinner();
-        }
-        return EmailVerificationPage(email: email);
-      },
-    ),
-    GoRoute(
-      path: '/reset_password',
-      name: 'resetPassword',
-      builder: (context, state) {
-        return ForgotPasswordPage();
-      },
-    ),
-    GoRoute(
-      path: '/control_employee',
-      name: 'controlEmployee',
-      builder: (context, state) {
-        return ControlEmployee();
-      },
-    ),
-    GoRoute(
-      path: '/control_client',
-      name: 'controlClient',
-      builder: (context, state) {
-        return ControlClient();
-      },
-    ),
-    GoRoute(
-        path: '/profile',
-        name: 'profile',
-        pageBuilder: (context, state) {
-          return CustomTransitionPage(
-            key: state.pageKey,
-            child: ProfilePage(),
-            transitionsBuilder:
-                (context, animation, secondaryAnimation, child) {
-              return FadeTransition(
-                opacity:
-                    CurveTween(curve: Curves.easeInOutCirc).animate(animation),
-                child: child,
-              );
-            },
+/// Qué rol hace falta para cada ruta; null si la ve cualquiera.
+Rol? _hace(Uri u) => switch (u.pathSegments) {
+  ['opciones', final o] => Opcion.values.asNameMap()[o]?.desde ?? Rol.cliente,
+  ['editar', ...] => Rol.empleado,
+  ['editar-sala', ...] || ['calculos'] => Rol.admin,
+  ['clave'] => Rol.cliente,
+  _ => null,
+};
+
+final rutasProvider = Provider<GoRouter>((ref) {
+  final cambio = ValueNotifier(0);
+  ref.listen(sesionProvider, (antes, ahora) {
+    // Al entrar, la pantalla de inicio de sesión ya sabe volver adonde estaba la persona.
+    final entro = antes?.hasValue == true && antes!.value == null && ahora.valueOrNull?.cambiarClave == false;
+    if (!entro) cambio.value++;
+  });
+  int id(GoRouterState s) => int.tryParse(s.pathParameters['id']!) ?? 0;
+  final r = GoRouter(
+    refreshListenable: cambio,
+    redirect: (_, s) {
+      final sesion = ref.read(sesionProvider), yo = sesion.valueOrNull;
+      if (sesion.isLoading && !sesion.hasValue) return null;
+      if (yo != null && yo.cambiarClave) return s.uri.path == '/clave' ? null : '/clave';
+      final rol = _hace(s.uri);
+      if (rol == null) return null;
+      if (yo == null) return '/entrar';
+      return yo.rol.index >= rol.index ? null : '/opciones/perfil';
+    },
+    errorBuilder: (c, _) => Marco(child: Vacio('Esa página no existe.', accion: ('Ir al inicio', () => c.go('/')))),
+    routes: [
+      GoRoute(path: '/', builder: (_, _) => const Inicio()),
+      GoRoute(path: '/nosotros', builder: (_, _) => const Nosotros()),
+      GoRoute(path: '/contacto', builder: (_, _) => const Contacto()),
+      GoRoute(path: '/pelicula/:id', builder: (_, s) => VerPelicula(id(s))),
+      GoRoute(path: '/funcion/:id', builder: (_, s) => VerFuncion(id(s))),
+      GoRoute(path: '/entrar', builder: (_, _) => const Entrar()),
+      GoRoute(path: '/registro', builder: (_, _) => const Registro()),
+      GoRoute(path: '/confirmar', builder: (_, s) => Confirmar(s.uri.queryParameters['correo'] ?? '')),
+      GoRoute(path: '/olvidada', builder: (_, _) => const Olvidada()),
+      GoRoute(path: '/clave', builder: (_, _) => const CambiarClave()),
+      GoRoute(path: '/calculos', builder: (_, _) => const Calculos()),
+      GoRoute(path: '/editar/:id', builder: (_, s) => EditarPelicula(id(s))),
+      GoRoute(path: '/editar-sala/:id', builder: (_, s) => EditarSala(id(s))),
+      GoRoute(
+        path: '/opciones/:cual',
+        pageBuilder: (_, s) {
+          final o = Opcion.values.asNameMap()[s.pathParameters['cual']] ?? Opcion.perfil;
+          // El menú se queda quieto al pasar de una opción a otra.
+          return NoTransitionPage(
+            key: const ValueKey('opciones'),
+            child: Consumer(
+              builder: (_, ref, _) => Marco(
+                opcion: o,
+                conMenu: true,
+                child: ref.watch(yoProvider) == null ? const SizedBox() : KeyedSubtree(key: ValueKey(o), child: _opcion(o)),
+              ),
+            ),
           );
         },
-        routes: [
-          GoRoute(
-            path: 'edit',
-            name: 'edit',
-            builder: (context, state) {
-              return const ProfileEditPage();
-            },
-          ),
-        ]),
-    GoRoute(
-      path: '/create-room',
-      name: 'createRoom',
-      builder: (context, state) {
-        return const RoomCreationPage();
-      },
-    ),
-    GoRoute(
-      path: '/registered_rooms',
-      name: 'registeredRooms',
-      builder: (context, state) {
-        return RegisteredRoomsPage();
-      },
-    ),
-    GoRoute(
-      path: '/function/:id',
-      builder: (BuildContext context, GoRouterState state) {
-        final String id = state.pathParameters['id']!;
-        return Consumer(
-          builder: (context, ref, child) {
-            final functionCineFuture = ref.watch(functionCineProvider(id));
-            return functionCineFuture.when(
-              data: (functionCine) {
-                final movieFuture = ref.watch(movieProviderFamily(functionCine.movieId));
-                return movieFuture.when(
-                  data: (movie) => FunctionDetailsPage(function: functionCine, movie: movie),
-                  loading: () => const LoadingSpinner(),
-                  error: (error, stackTrace) => Center(child: Text('Error: $error')),
-                );
-              },
-              loading: () => const LoadingSpinner(),
-              error: (error, stackTrace) => Center(child: Text('Error: $error')),
-            );
-          },
-        );
-      },
-    ),
-  ], initialLocation: '/home');
+      ),
+    ],
+  );
+  ref.onDispose(() {
+    r.dispose();
+    cambio.dispose();
+  });
+  return r;
+});
+
+class App extends ConsumerWidget {
+  const App({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider<MoviesCubit>(
-          create: (context) => MoviesCubit(),
-        ),
-        BlocProvider<MoneyCubit>(
-          create: (context) => MoneyCubit(),
-        )
-      ],
-      child: MaterialApp.router(
-        theme: ThemeData(
-            primaryColor: const Color(0xfff4b33c),
-            scaffoldBackgroundColor: const Color(0xff1C1C27),
-            iconTheme: const IconThemeData(color: Color(0xffa6a6a6), size: 36),
-            elevatedButtonTheme: ElevatedButtonThemeData(
-                style: ButtonStyle(
-                    backgroundColor:
-                        MaterialStateProperty.all(const Color(0xfff4b33c)),
-                    foregroundColor:
-                        MaterialStateProperty.all(const Color(0xff222222)),
-                    shape: MaterialStateProperty.all(const StadiumBorder()))),
-            textTheme: Theme.of(context)
-                .textTheme
-                .apply(bodyColor: Colors.white, fontFamily: 'Inter')),
-        debugShowCheckedModeBanner: false,
-        routeInformationParser: router.routeInformationParser,
-        routeInformationProvider: router.routeInformationProvider,
-        routerDelegate: router.routerDelegate,
-        scaffoldMessengerKey: Utils.messengerKey,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final sesion = ref.watch(sesionProvider);
+    return MaterialApp.router(
+      title: 'Dpelículas',
+      debugShowCheckedModeBanner: false,
+      theme: tema(),
+      locale: const Locale('es'),
+      supportedLocales: const [Locale('es')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      routerConfig: ref.watch(rutasProvider),
+      builder: (_, hijo) => Listener(
+        behavior: HitTestBehavior.translucent,
+        onPointerDown: (_) => ref.read(sesionProvider.notifier).tocar(),
+        // Mientras se sabe si hay una sesión no se decide adónde ir.
+        child: sesion.isLoading && !sesion.hasValue && !sesion.hasError
+            ? const Scaffold(
+                body: Center(child: CircularProgressIndicator(semanticsLabel: 'Cargando')),
+              )
+            : hijo,
       ),
     );
   }

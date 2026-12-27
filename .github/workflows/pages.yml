@@ -1,0 +1,94 @@
+name: Probar y publicar
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  servidor:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: servidor
+    services:
+      base:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: dpel
+          POSTGRES_DB: dpel
+        ports: ["5461:5432"]
+        options: --health-cmd "pg_isready -h 127.0.0.1" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: servidor/requirements*.txt
+      - run: pip install -r requirements-pruebas.txt
+      - run: ruff check .
+      - run: pytest
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter test --platform chrome test/navegador_test.dart
+      - run: flutter build web --no-web-resources-cdn --base-href /IS_Dpelicula/
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  # La app contra el servidor, encendido igual que en el README.
+  conjunto:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+          cache: true
+      - run: docker compose up --build --detach --wait
+      - run: flutter test test/servidor_test.dart
+        env:
+          SERVIDOR: http://127.0.0.1:8000
+          BUZON: http://127.0.0.1:8025
+      - if: failure()
+        run: docker compose logs
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.0
+          cache: true
+      - run: flutter build apk --release
+
+  publicar:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [servidor, app, conjunto, android]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pagina.outputs.page_url }}
+    steps:
+      - id: pagina
+        uses: actions/deploy-pages@v4

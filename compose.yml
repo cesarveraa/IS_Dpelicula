@@ -1,0 +1,44 @@
+# docker compose up --build   →   http://localhost:8000/docs   y el buzón en http://localhost:8025
+services:
+  base:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: dpelicula
+      # La base solo se ve desde el servidor. Igual, fuera de tu computadora pon otra en un archivo .env.
+      POSTGRES_PASSWORD: ${CLAVE_BASE:-dpelicula}
+    volumes:
+      - datos:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -h 127.0.0.1 -U postgres -d dpelicula
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  servidor:
+    build:
+      context: .
+      dockerfile: servidor/Dockerfile
+    depends_on:
+      base: { condition: service_healthy }
+      buzon: { condition: service_started }
+    # Solo desde esta computadora. Para usar la app en un teléfono de la misma red: ESCUCHA=0.0.0.0
+    ports: ["${ESCUCHA:-127.0.0.1}:${PUERTO:-8000}:8000"]
+    environment:
+      BASE_DATOS: postgresql://postgres:${CLAVE_BASE:-dpelicula}@base/dpelicula
+      # Con 1 crea un cine de ejemplo si la base está vacía. Fuera de tu computadora, EJEMPLOS=0.
+      EJEMPLOS: ${EJEMPLOS:-1}
+      CORREO_SERVIDOR: ${CORREO_SERVIDOR:-buzon:1025}
+      CORREO_DE: ${CORREO_DE:-Dpelículas <cine@example.com>}
+      CORREO_USUARIO: ${CORREO_USUARIO:-}
+      CORREO_CLAVE: ${CORREO_CLAVE:-}
+    restart: unless-stopped
+
+  # Recibe los correos con los códigos sin mandarlos a nadie.
+  buzon:
+    image: axllent/mailpit:v1.35
+    ports: ["127.0.0.1:${PUERTO_BUZON:-8025}:8025"]
+    restart: unless-stopped
+
+volumes:
+  datos:

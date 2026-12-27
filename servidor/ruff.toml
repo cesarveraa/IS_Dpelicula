@@ -1,0 +1,7 @@
+line-length = 150
+target-version = "py313"
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+# FastAPI declara dependencias en los argumentos; los acentos son español.
+ignore = ["B008", "RUF001", "RUF002", "RUF003", "RUF067"]
